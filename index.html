@@ -1,0 +1,512 @@
+﻿<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NITRO PRO SCORE - SINGLE DISPLAY</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body { 
+            background-color: #000000; display: flex; justify-content: center; 
+            align-items: flex-start; height: 100vh; color: white; 
+            overflow: hidden; cursor: none; font-family: 'Arial Narrow', Arial, sans-serif; 
+        }
+        
+        .scoreboard-container { width: 100vw; height: 100vh; display: flex; flex-direction: column; padding: 20px 40px; position: relative; }
+        
+        .mode-badge {
+            position: absolute; top: 15px; left: 50%; transform: translateX(-50%);
+            background: rgba(34, 34, 34, 0.8); padding: 5px 25px; border-radius: 30px; 
+            border: 1px solid #4caf50; font-size: 1.8rem; color: #4caf50; font-weight: bold;
+            letter-spacing: 2px; text-transform: uppercase; z-index: 10;
+        }
+
+        .accum-container {
+            position: absolute; bottom: 30px; display: none; flex-direction: column; align-items: center;
+            background: rgba(34, 34, 34, 0.6); padding: 10px 25px; border-radius: 15px; border: 1px solid #ff0000;
+        }
+        .accum-container.left { left: 40px; }
+        .accum-container.right { right: 40px; }
+        .accum-label { font-size: 1.5rem; color: #ccc; font-weight: bold; text-transform: uppercase; margin-bottom: -5px; }
+        .accum-val { font-size: 4.5rem; color: #ff0000; font-weight: bold; line-height: 1; }
+
+        .flags-row { display: flex; width: 100%; margin-bottom: 15px; }
+        .flag-box { width: 50%; display: flex; justify-content: center; align-items: center; gap: 30px; font-size: 8rem; font-weight: bold; letter-spacing: 4px; }
+        .names-row { display: flex; width: 100%; background-color: #ffffff; color: #000000; border-radius: 5px; }
+        .name-box { width: 50%; display: flex; flex-direction: column; }
+        .name-box.left { border-right: 3px solid #222; }
+        .first-name { text-align: center; font-size: 4.8rem; font-weight: 400; padding: 8px 0 5px 0; text-transform: uppercase; border-bottom: 2px solid #222; letter-spacing: 1px; }
+        .sur-name { text-align: center; font-size: 4.8rem; font-weight: 400; padding: 5px 0 8px 0; text-transform: uppercase; letter-spacing: 1px; }
+        
+        .scores-grid { display: grid; grid-template-columns: 1fr 450px 1fr; align-items: center; margin-top: 80px; row-gap: 5px; }
+        .val { font-size: 13.5rem; text-align: center; font-family: Arial, sans-serif; line-height: 1; }
+        .val.frames { color: #ffffff; } 
+        .val.total { color: #00ff00; } 
+        .val.break { color: #ffff00; } 
+        
+        .score-cell { position: relative; display: flex; justify-content: center; align-items: center; width: 100%; }
+        .val.points { font-size: 19rem; font-weight: bold; color: #ff0000; line-height: 0.8; } 
+        .val.ka { font-size: 10.5rem; font-weight: normal; color: #ffffff; line-height: 0.8; position: absolute; top: 50%; transform: translateY(-50%); display: none; } 
+        #p1-ka { right: 20px; } 
+        #p2-ka { left: 20px; }  
+        
+        .label-box { position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        .timer-val { position: absolute; top: -80px; font-size: 5.5rem; color: #00ff00; font-family: Arial, sans-serif; font-weight: bold; letter-spacing: 2px; }
+        .label { font-size: 5.5rem; font-weight: 300; color: #ffff00; letter-spacing: 3px; text-transform: uppercase; line-height: 1.1; }
+        .game-counter { font-size: 4.5rem; color: #ffffff; font-weight: bold; margin-top: 5px; letter-spacing: 2px; }
+
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); justify-content: center; align-items: flex-start; padding-top: 30px; z-index: 1000; }
+        .modal-content { background: #1a1a1a; padding: 25px 35px; border-radius: 15px; width: 950px; border: 2px solid #4caf50; font-family: Arial, sans-serif; box-shadow: 0 0 30px rgba(76, 175, 80, 0.3);}
+        
+        .input-group { margin-bottom: 10px; } 
+        .input-group label { display: block; color: #ccc; font-size: 1rem; margin-bottom: 3px;} 
+        .input-group input { width: 100%; padding: 8px 12px; font-size: 1.3rem; background: #000; color: #fff; border: 2px solid #444; border-radius: 5px; cursor: pointer; transition: 0.2s;}
+        
+        .action-btn { padding: 12px 15px; font-size: 1.1rem; font-weight: bold; cursor: pointer; color: white; border: none; border-radius: 8px; transition: 0.2s;}
+        .action-btn:hover { opacity: 0.8; }
+        .mode-select { width: 100%; padding: 8px; font-size: 1.3rem; background: #000; color: #ffeb3b; border: 2px solid #ffeb3b; border-radius: 8px; cursor: pointer; text-align: center; font-weight: bold;}
+
+        /* คีย์บอร์ดออนสกรีน */
+        .vkb-container { display: none; flex-direction: column; gap: 8px; background: #222; padding: 15px; border-top: 3px solid #4caf50; position: fixed; bottom: 0; left: 0; width: 100%; box-shadow: 0 -10px 40px rgba(0,0,0,0.9); z-index: 2000; }
+        .vkb-row { display: flex; justify-content: center; gap: 6px; }
+        .vkb-key { background: #444; color: #fff; border: 1px solid #555; border-radius: 6px; font-size: 1.5rem; padding: 12px 18px; cursor: pointer; transition: 0.1s; font-family: Arial, sans-serif; user-select: none; }
+        .vkb-key:active { background: #4caf50; transform: scale(0.95); }
+        .vkb-key.wide { min-width: 90px; background: #333; font-weight: bold; color: #ffeb3b; }
+        .vkb-key.space { width: 350px; background: #333; }
+        .vkb-key.close-btn { background: #e91e63; color: white; border: 1px solid #c2185b; }
+    </style>
+</head>
+<body>
+
+    <div class="scoreboard-container">
+        <div class="mode-badge" id="top-mode-badge">🎱 โหมด: มาตรฐาน</div>
+
+        <div class="flags-row">
+            <div class="flag-box"><span id="p1-country">THA</span> <span id="p1-flag"></span></div>
+            <div class="flag-box"><span id="p2-country">THA</span> <span id="p2-flag"></span></div>
+        </div>
+        <div class="names-row">
+            <div class="name-box left">
+                <div class="first-name" id="p1-first">กิตติชัย</div>
+                <div class="sur-name" id="p1-sur">จันทรไตรรัตน์</div>
+            </div>
+            <div class="name-box right">
+                <div class="first-name" id="p2-first">ธนภัทร</div>
+                <div class="sur-name" id="p2-sur">แสนตาทอง</div>
+            </div>
+        </div>
+        <div class="scores-grid">
+            
+            <div class="val frames" id="p1-top-score">0</div>
+            <div class="label-box">
+                <div class="timer-val" id="timer-display">0:00:00</div>
+                <div class="label" id="main-top-label">FRAMES</div>
+                <div class="game-counter" id="game-counter">(1/15)</div>
+            </div>
+            <div class="val frames" id="p2-top-score">0</div>
+
+            <div class="val break" id="p1-break">0</div>
+            <div class="label-box"><div class="label">BREAKS</div></div>
+            <div class="val break" id="p2-break"></div>
+
+            <div class="score-cell">
+                <div class="val points" id="p1-points">0</div>
+                <div class="val ka" id="p1-ka">0</div>
+            </div>
+            <div class="label-box"><div class="label">POINTS</div></div>
+            <div class="score-cell">
+                <div class="val ka" id="p2-ka">0</div>
+                <div class="val points" id="p2-points">0</div>
+            </div>
+        </div>
+
+        <div id="p1-accum-container" class="accum-container left">
+            <div class="accum-label">รวมแต้มเกม</div>
+            <div class="accum-val" id="p1-raw-accum">0</div>
+        </div>
+        <div id="p2-accum-container" class="accum-container right">
+            <div class="accum-label">รวมแต้มเกม</div>
+            <div class="accum-val" id="p2-raw-accum">0</div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="settingsModal">
+        <div class="modal-content">
+            <h2 style="text-align: center; margin-bottom: 15px; font-size: 1.8rem; color:#4caf50; letter-spacing: 2px;">⚙️ CONTROL PANEL</h2>
+            
+            <div style="display: flex; gap: 20px; margin-bottom: 15px;">
+                <div style="flex: 2;">
+                    <select id="input-mode" class="mode-select">
+                        <option value="🎱 โหมด: มาตรฐาน">🎱 โหมด: มาตรฐาน (STANDARD)</option>
+                        <option value="🎯 โหมด: สนุ้กกา">🎯 โหมด: สนุ้กกา (KA)</option>
+                        <option value="⚡ โหมด: ไฟฟ้า">⚡ โหมด: ไฟฟ้า (ELECTRIC)</option>
+                        <option value="💧 โหมด: ต่อน้ำ">💧 โหมด: ต่อน้ำ (HANDICAP)</option>
+                    </select>
+                </div>
+                <div class="input-group" style="flex: 1; margin-bottom: 0;">
+                    <input type="text" id="input-total-games" value="15" style="text-align: center; font-weight: bold; color: #ffeb3b; border-color: #ffeb3b;" readonly>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 40px;">
+                <div style="width: 50%;">
+                    <h3 style="color:#ff5252; margin-bottom: 10px; font-size: 1.3rem; border-bottom: 1px solid #444; padding-bottom: 5px;">ผู้เล่นฝั่งซ้าย</h3>
+                    <div class="input-group"><label>ประเทศ</label><input type="text" id="input-p1-country" value="THA" readonly></div>
+                    <div class="input-group"><label>ชื่อ (First Name)</label><input type="text" id="input-p1-first" value="กิตติชัย" readonly></div>
+                    <div class="input-group"><label>นามสกุล (Surname)</label><input type="text" id="input-p1-sur" value="จันทรไตรรัตน์" readonly></div>
+                    <div class="input-group"><label style="color:#ffeb3b;">ค่าน้ำ (เฉพาะโหมดต่อน้ำ)</label><input type="text" id="input-p1-handicap" value="100" readonly></div>
+                </div>
+                <div style="width: 50%;">
+                    <h3 style="color:#ff5252; margin-bottom: 10px; font-size: 1.3rem; border-bottom: 1px solid #444; padding-bottom: 5px;">ผู้เล่นฝั่งขวา</h3>
+                    <div class="input-group"><label>ประเทศ</label><input type="text" id="input-p2-country" value="THA" readonly></div>
+                    <div class="input-group"><label>ชื่อ (First Name)</label><input type="text" id="input-p2-first" value="ธนภัทร" readonly></div>
+                    <div class="input-group"><label>นามสกุล (Surname)</label><input type="text" id="input-p2-sur" value="แสนตาทอง" readonly></div>
+                    <div class="input-group"><label style="color:#ffeb3b;">ค่าน้ำ (เฉพาะโหมดต่อน้ำ)</label><input type="text" id="input-p2-handicap" value="100" readonly></div>
+                </div>
+            </div>
+            
+            <div style="display: flex; justify-content: space-between; margin-top: 20px;">
+                <button class="action-btn" style="width: 23%; background: #555;" onclick="closeSettings()">ยกเลิก</button>
+                <button class="action-btn" style="width: 23%; background: #2196F3;" onclick="toggleFullScreen()">🔲 ขยายเต็มจอ</button>
+                <button class="action-btn" style="width: 23%; background: #e91e63;" onclick="applyNewGame()">ล้างกระดาน</button>
+                <button class="action-btn" style="width: 23%; background: #4caf50;" onclick="saveSettings()">บันทึก (SAVE)</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="virtualKeyboard" class="vkb-container">
+        <div id="vkb-keys"></div>
+    </div>
+
+    <script>
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    console.log(`ไม่สามารถขยายเต็มจอได้: ${err.message}`);
+                });
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        }
+
+        let activePlayer = 1;
+        let state = { p1: { score: 0, total: 0, frames: 0, break: 0, ka: 0, rawAccum: 0 }, p2: { score: 0, total: 0, frames: 0, break: 0, ka: 0, rawAccum: 0 }, currentGame: 1 };
+        let historyStack = [];
+        let timerInterval; let seconds = 0; let isTimerRunning = false;
+        let isSettingsOpen = false; 
+        let isWaitingForFoul = false;
+        let foulTimer = null;
+
+        // คีย์บอร์ด
+        let kbLang = 'th';
+        let kbShift = false;
+        let activeInput = null;
+
+        const kbLayouts = {
+            en: {
+                normal: [
+                    ["1","2","3","4","5","6","7","8","9","0","-","Back"],
+                    ["q","w","e","r","t","y","u","i","o","p"],
+                    ["a","s","d","f","g","h","j","k","l"],
+                    ["Shift","z","x","c","v","b","n","m","TH/EN"]
+                ],
+                shift: [
+                    ["!","@","#","$","%","^","&","*","(",")","_","Back"],
+                    ["Q","W","E","R","T","Y","U","I","O","P"],
+                    ["A","S","D","F","G","H","J","K","L"],
+                    ["Shift","Z","X","C","V","B","N","M","TH/EN"]
+                ]
+            },
+            th: {
+                normal: [
+                    ["1","2","3","4","5","6","7","8","9","0","-","Back"],
+                    ["ๆ","ไ","ำ","พ","ะ","ั","ี","ร","น","ย","บ","ล","ฃ"],
+                    ["ฟ","ห","ก","ด","เ","้","่","า","ส","ว","ง"],
+                    ["Shift","ผ","ป","แ","อ","ิ","ื","ท","ม","ใ","ฝ","TH/EN"]
+                ],
+                shift: [
+                    ["+","๑","๒","๓","๔","ู","฿","๕","๖","๗","๘","๙","Back"],
+                    ["๐","\"","ฎ","ฑ","ธ","ํ","๊","ณ","ฯ","ญ","ฐ",",","ฅ"],
+                    ["ฤ","ฆ","ฏ","โ","ฌ","็","๋","ษ","ศ","ซ","."],
+                    ["Shift","(",")","ฉ","ฮ","ฺ","์","?","ฒ","ฬ","ฦ","TH/EN"]
+                ]
+            }
+        };
+
+        function renderKeyboard() {
+            const container = document.getElementById('vkb-keys');
+            container.innerHTML = '';
+            let layout = kbLayouts[kbLang][kbShift ? 'shift' : 'normal'];
+
+            layout.forEach(row => {
+                let rowDiv = document.createElement('div');
+                rowDiv.className = 'vkb-row';
+                row.forEach(key => {
+                    let btn = document.createElement('button');
+                    btn.className = 'vkb-key';
+                    if (['Back', 'Shift', 'TH/EN'].includes(key)) btn.classList.add('wide');
+                    btn.innerText = key;
+
+                    btn.onmousedown = (e) => {
+                        e.preventDefault(); 
+                        if(!activeInput) return;
+                        if(key === 'Back') {
+                            activeInput.value = activeInput.value.slice(0, -1);
+                        } else if(key === 'Shift') {
+                            kbShift = !kbShift; renderKeyboard();
+                        } else if(key === 'TH/EN') {
+                            kbLang = kbLang === 'en' ? 'th' : 'en'; renderKeyboard();
+                        } else {
+                            activeInput.value += key;
+                        }
+                    };
+                    rowDiv.appendChild(btn);
+                });
+                container.appendChild(rowDiv);
+            });
+
+            let spaceRow = document.createElement('div');
+            spaceRow.className = 'vkb-row';
+            
+            let spaceBtn = document.createElement('button');
+            spaceBtn.className = 'vkb-key space'; spaceBtn.innerText = 'SPACE (เว้นวรรค)';
+            spaceBtn.onmousedown = (e) => { e.preventDefault(); if(activeInput) activeInput.value += ' '; };
+            
+            let closeBtn = document.createElement('button');
+            closeBtn.className = 'vkb-key close-btn'; closeBtn.innerText = '❌ ปิดคีย์บอร์ด';
+            closeBtn.onmousedown = (e) => { e.preventDefault(); hideKeyboard(); };
+
+            spaceRow.appendChild(spaceBtn);
+            spaceRow.appendChild(closeBtn);
+            container.appendChild(spaceRow);
+        }
+
+        function hideKeyboard() {
+            document.getElementById('virtualKeyboard').style.display = 'none';
+            document.querySelectorAll('.input-group input').forEach(el => el.style.borderColor = '#444');
+            activeInput = null;
+        }
+
+        document.querySelectorAll('.input-group input').forEach(input => {
+            input.addEventListener('click', function(e) {
+                e.preventDefault(); this.blur(); 
+                document.querySelectorAll('.input-group input').forEach(el => el.style.borderColor = '#444');
+                this.style.borderColor = '#4caf50'; 
+                activeInput = this;
+                document.getElementById('virtualKeyboard').style.display = 'flex';
+                renderKeyboard();
+            });
+        });
+
+        function getFlagImage(countryCode) {
+            const flags = {
+                'THA': 'th', 'ENG': 'gb-eng', 'GBR': 'gb', 'CHN': 'cn',
+                'WAL': 'gb-wls', 'SCO': 'gb-sct', 'AUS': 'au', 'NIR': 'gb-nir',
+                'IRL': 'ie', 'BEL': 'be', 'MAS': 'my', 'SGP': 'sg',
+                'IND': 'in', 'PAK': 'pk', 'HKG': 'hk', 'IRI': 'ir',
+                'JPN': 'jp', 'KOR': 'kr', 'VIE': 'vn', 'MYA': 'mm'
+            };
+            let code = countryCode.toUpperCase().trim();
+            let iso = flags[code];
+            if(iso) return `<img src="https://flagcdn.com/h240/${iso}.png" style="height: 120px; border: 2px solid #333; box-shadow: 0 4px 15px rgba(0,0,0,0.5);">`;
+            return ''; 
+        }
+
+        function renderFlags() {
+            document.getElementById('p1-flag').innerHTML = getFlagImage(document.getElementById('p1-country').innerText);
+            document.getElementById('p2-flag').innerHTML = getFlagImage(document.getElementById('p2-country').innerText);
+        }
+
+        function toggleTimer() {
+            if(isTimerRunning) { clearInterval(timerInterval); isTimerRunning = false; } 
+            else { timerInterval = setInterval(() => { seconds++; updateTimerDisplay(); }, 1000); isTimerRunning = true; }
+        }
+        function updateTimerDisplay() {
+            let m = Math.floor(seconds / 60); let s = seconds % 60; let h = Math.floor(m / 60); m = m % 60;
+            document.getElementById('timer-display').innerText = h + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+        }
+
+        function saveHistory() { historyStack.push(JSON.parse(JSON.stringify({activePlayer, state}))); }
+        
+        function updateDisplay() {
+            let isStandardMode = document.getElementById('top-mode-badge').innerText.includes("มาตรฐาน");
+            let isKaMode = document.getElementById('top-mode-badge').innerText.includes("สนุ้กกา");
+            let isWaterMode = document.getElementById('top-mode-badge').innerText.includes("ต่อน้ำ");
+
+            document.getElementById('p1-points').innerText = state.p1.score; 
+            document.getElementById('p2-points').innerText = state.p2.score; 
+
+            if (isKaMode) {
+                document.getElementById('p1-ka').style.display = 'block'; document.getElementById('p2-ka').style.display = 'block';
+                document.getElementById('p1-ka').innerText = state.p1.ka; document.getElementById('p2-ka').innerText = state.p2.ka;
+            } else {
+                document.getElementById('p1-ka').style.display = 'none'; document.getElementById('p2-ka').style.display = 'none';
+            }
+
+            if (isWaterMode) {
+                document.getElementById('p1-accum-container').style.display = 'flex'; document.getElementById('p2-accum-container').style.display = 'flex';
+                document.getElementById('p1-raw-accum').innerText = state.p1.rawAccum; document.getElementById('p2-raw-accum').innerText = state.p2.rawAccum;
+            } else {
+                document.getElementById('p1-accum-container').style.display = 'none'; document.getElementById('p2-accum-container').style.display = 'none';
+            }
+
+            if (isStandardMode) {
+                document.getElementById('main-top-label').innerText = "FRAMES";
+                document.getElementById('p1-top-score').className = "val frames"; document.getElementById('p2-top-score').className = "val frames";
+                document.getElementById('p1-top-score').innerText = state.p1.frames; document.getElementById('p2-top-score').innerText = state.p2.frames;
+            } else {
+                document.getElementById('main-top-label').innerText = "TOTAL";
+                document.getElementById('p1-top-score').className = "val total"; document.getElementById('p2-top-score').className = "val total";
+
+                let diff = state.p1.total - state.p2.total;
+                if (diff > 0) { document.getElementById('p1-top-score').innerText = "+" + diff; document.getElementById('p2-top-score').innerText = ""; 
+                } else if (diff < 0) { document.getElementById('p1-top-score').innerText = ""; document.getElementById('p2-top-score').innerText = "+" + Math.abs(diff);
+                } else { document.getElementById('p1-top-score').innerText = "0"; document.getElementById('p2-top-score').innerText = "0"; }
+            }
+
+            if (activePlayer === 1) { document.getElementById('p1-break').innerText = state.p1.break; document.getElementById('p2-break').innerText = ""; } 
+            else { document.getElementById('p1-break').innerText = ""; document.getElementById('p2-break').innerText = state.p2.break; }
+
+            let maxGames = document.getElementById('input-total-games').value || 15;
+            document.getElementById('game-counter').innerText = `(${state.currentGame}/${maxGames})`;
+        }
+
+        function addKa(player, amount) {
+            state[`p${player}`].ka += amount; if (state[`p${player}`].ka < 0) state[`p${player}`].ka = 0; 
+        }
+
+        function addPointsToState(receiver, points) { state[`p${receiver}`].score += points; }
+
+        function resolveScores() {
+            let isElectric = document.getElementById('top-mode-badge').innerText.includes("ไฟฟ้า");
+            let isKaMode = document.getElementById('top-mode-badge').innerText.includes("สนุ้กกา");
+            
+            if (isElectric || isKaMode) {
+                let minScore = Math.min(state.p1.score, state.p2.score);
+                state.p1.score -= minScore; state.p2.score -= minScore;
+            }
+            if (isKaMode) {
+                let minKa = Math.min(state.p1.ka, state.p2.ka);
+                state.p1.ka -= minKa; state.p2.ka -= minKa;
+            }
+        }
+
+        function setActivePlayer(playerNum) { 
+            if(activePlayer !== playerNum) { 
+                saveHistory(); resolveScores(); activePlayer = playerNum; state.p1.break = 0; state.p2.break = 0; updateDisplay(); 
+            } 
+        }
+        
+        function addScore(points) { saveHistory(); addPointsToState(activePlayer, points); state[`p${activePlayer}`].break += points; updateDisplay(); }
+        
+        function processFoul(points) {
+            saveHistory(); let receiver = activePlayer === 1 ? 2 : 1; 
+            addPointsToState(receiver, points); resolveScores(); state[`p${activePlayer}`].break = 0; activePlayer = receiver; updateDisplay();
+        }
+
+        function finishFrame() {
+            let s1 = state.p1.score; let s2 = state.p2.score; let k1 = state.p1.ka; let k2 = state.p2.ka;
+            let isElectric = document.getElementById('top-mode-badge').innerText.includes("ไฟฟ้า");
+            let isKaMode = document.getElementById('top-mode-badge').innerText.includes("สนุ้กกา");
+            let isStandardMode = document.getElementById('top-mode-badge').innerText.includes("มาตรฐาน");
+            let isWaterMode = document.getElementById('top-mode-badge').innerText.includes("ต่อน้ำ");
+
+            if (isElectric || isKaMode) { let minScore = Math.min(s1, s2); s1 -= minScore; s2 -= minScore; }
+            if (isKaMode) { let minKa = Math.min(k1, k2); k1 -= minKa; k2 -= minKa; }
+
+            if (s1 === s2) { alert("แต้มเท่ากัน! แทงชิงดำก่อน"); return; }
+            saveHistory();
+            
+            state.p1.score = s1; state.p2.score = s2; state.p1.ka = k1; state.p2.ka = k2;
+            
+            if (isWaterMode) {
+                let rate1 = parseFloat(document.getElementById('input-p1-handicap').value) || 0;
+                let rate2 = parseFloat(document.getElementById('input-p2-handicap').value) || 0;
+                state.p1.total += (state.p1.score * rate1); state.p2.total += (state.p2.score * rate2);
+                state.p1.rawAccum += state.p1.score; state.p2.rawAccum += state.p2.score;
+            } else if (isKaMode) {
+                if (state.p1.score > state.p2.score) { state.p1.ka += 3; } else { state.p2.ka += 3; }
+                let minKaFinal = Math.min(state.p1.ka, state.p2.ka); state.p1.ka -= minKaFinal; state.p2.ka -= minKaFinal;
+                state.p1.total += state.p1.ka; state.p2.total += state.p2.ka;
+            } else if (isStandardMode) {
+                if (state.p1.score > state.p2.score) { state.p1.frames++; } else { state.p2.frames++; }
+            } else {
+                state.p1.total += state.p1.score; state.p2.total += state.p2.score;
+            }
+            
+            let maxGames = parseInt(document.getElementById('input-total-games').value) || 15;
+            if (state.currentGame < maxGames) { state.currentGame++; }
+
+            state.p1.score = 0; state.p2.score = 0; state.p1.break = 0; state.p2.break = 0; state.p1.ka = 0; state.p2.ka = 0; 
+            
+            // รีเซ็ตเวลาและหยุดนาฬิกา
+            clearInterval(timerInterval);
+            isTimerRunning = false;
+            seconds = 0;
+            updateTimerDisplay();
+
+            updateDisplay();
+        }
+
+        function undo() { if(historyStack.length > 0) { let previousState = historyStack.pop(); activePlayer = previousState.activePlayer; state = previousState.state; updateDisplay(); } }
+        
+        function openSettings() { isSettingsOpen = true; document.body.style.cursor = 'auto'; document.getElementById('settingsModal').style.display = 'flex'; }
+        function closeSettings() { isSettingsOpen = false; document.body.style.cursor = 'none'; document.getElementById('settingsModal').style.display = 'none'; hideKeyboard(); document.getElementById('timer-display').focus(); }
+        
+        function saveSettings() {
+            document.getElementById('p1-country').innerText = document.getElementById('input-p1-country').value;
+            document.getElementById('p1-first').innerText = document.getElementById('input-p1-first').value;
+            document.getElementById('p1-sur').innerText = document.getElementById('input-p1-sur').value;
+            document.getElementById('p2-country').innerText = document.getElementById('input-p2-country').value;
+            document.getElementById('p2-first').innerText = document.getElementById('input-p2-first').value;
+            document.getElementById('p2-sur').innerText = document.getElementById('input-p2-sur').value;
+            document.getElementById('top-mode-badge').innerText = document.getElementById('input-mode').value;
+            renderFlags(); updateDisplay(); closeSettings();
+        }
+
+        function applyNewGame() {
+            if(confirm("แน่ใจหรือไม่ว่าต้องการล้างคะแนนทั้งหมดเพื่อเริ่มแมตช์ใหม่?")) {
+                state.p1.frames = 0; state.p2.frames = 0; state.p1.total = 0; state.p2.total = 0; state.p1.ka = 0; state.p2.ka = 0; state.p1.rawAccum = 0; state.p2.rawAccum = 0; 
+                state.currentGame = 1; state.p1.score = 0; state.p2.score = 0; state.p1.break = 0; state.p2.break = 0;
+                historyStack = []; seconds = 0; updateTimerDisplay(); saveSettings(); updateDisplay();
+            }
+        }
+
+        document.addEventListener('keydown', function(event) {
+            if(['Backspace', 'Enter', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) {
+                if(!isSettingsOpen) { event.preventDefault(); }
+            }
+
+            if (isSettingsOpen) {
+                if(event.key === 'Escape') closeSettings();
+                return; 
+            }
+
+            if (isWaitingForFoul) {
+                if (['4', '5', '6', '7'].includes(event.key)) {
+                    processFoul(parseInt(event.key)); isWaitingForFoul = false; clearTimeout(foulTimer); return; 
+                } else if (event.key !== '-') {
+                    isWaitingForFoul = false; clearTimeout(foulTimer);
+                }
+            }
+
+            switch(event.key) {
+                case '1': addScore(1); break; case '2': addScore(2); break; case '3': addScore(3); break;
+                case '4': addScore(4); break; case '5': addScore(5); break; case '6': addScore(6); break; case '7': addScore(7); break;
+                case '8': if(document.getElementById('top-mode-badge').innerText.includes("สนุ้กกา")) { saveHistory(); addKa(activePlayer, 1); updateDisplay(); } break;
+                case '9': if(document.getElementById('top-mode-badge').innerText.includes("สนุ้กกา")) { saveHistory(); addKa(activePlayer, -1); updateDisplay(); } break;
+                case '/': setActivePlayer(1); break; case '*': setActivePlayer(2); break; case '0': toggleTimer(); break;
+                case '-': isWaitingForFoul = true; clearTimeout(foulTimer); foulTimer = setTimeout(() => { isWaitingForFoul = false; }, 3000); break;
+                case 'Enter': finishFrame(); break; 
+                case 'Backspace': case '.': case 'Delete': undo(); break; 
+                case '+': openSettings(); break; 
+            }
+        });
+
+        renderFlags(); updateDisplay();
+    </script>
+</body>
+</html>
